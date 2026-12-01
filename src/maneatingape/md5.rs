@@ -25,9 +25,9 @@ pub fn hash(buffer: &mut [u8], size: usize) -> [u32; 4] {
     let mut m = [0; 16];
     let [mut a0, mut b0, mut c0, mut d0] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
 
-    for block in buffer.chunks_exact(64) {
-        for (i, chunk) in block.chunks_exact(4).enumerate() {
-            m[i] = u32::from_le_bytes(chunk.try_into().unwrap());
+    for block in buffer.as_chunks::<64>().0 {
+        for (i, &chunk) in block.as_chunks::<4>().0.iter().enumerate() {
+            m[i] = u32::from_le_bytes(chunk);
         }
 
         let [mut a, mut b, mut c, mut d] = [a0, b0, c0, d0];
