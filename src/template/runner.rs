@@ -37,11 +37,8 @@ fn run_timed<I: Copy, T>(func: fn(I) -> T, input: I, hook: impl Fn(&T)) -> (T, D
 
     hook(&result);
 
-    let run = if std::env::args().any(|x| x == "--time") {
-        bench(func, input)
-    } else {
-        (base_time, 1)
-    };
+    let run =
+        if std::env::args().any(|x| x == "--time") { bench(func, input) } else { (base_time, 1) };
 
     (result, run.0, run.1)
 }
@@ -66,10 +63,7 @@ fn bench<I: Copy, T>(func: fn(I) -> T, input: I) -> (Duration, u128) {
         warm_up_iterations += 1;
     }
 
-    let estimate = cmp::max(
-        warm_up.elapsed() / warm_up_iterations,
-        Duration::from_nanos(1),
-    );
+    let estimate = cmp::max(warm_up.elapsed() / warm_up_iterations, Duration::from_nanos(1));
 
     let batch_size = cmp::max(SAMPLE_TIME.as_nanos() / estimate.as_nanos(), 1);
     let sample_count =

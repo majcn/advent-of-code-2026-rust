@@ -51,11 +51,7 @@ impl Grid<u8> {
         let height = raw.len() as i32;
         let bytes = raw.concat();
 
-        Self {
-            width,
-            height,
-            bytes,
-        }
+        Self { width, height, bytes }
     }
 
     #[must_use]
@@ -74,11 +70,7 @@ impl Grid<u8> {
         bytes.extend_from_slice(input.as_bytes());
         bytes.resize(size, b'\n');
 
-        Self {
-            width: width as i32,
-            height: height as i32,
-            bytes,
-        }
+        Self { width: width as i32, height: height as i32, bytes }
     }
 
     pub fn print(&self) {
@@ -101,11 +93,7 @@ impl<T: Copy + PartialEq> Grid<T> {
 impl<T: Copy> Grid<T> {
     #[must_use]
     pub fn new(width: i32, height: i32, value: T) -> Self {
-        Self {
-            width,
-            height,
-            bytes: vec![value; (width * height) as usize],
-        }
+        Self { width, height, bytes: vec![value; (width * height) as usize] }
     }
 
     #[must_use]

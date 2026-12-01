@@ -76,9 +76,7 @@ struct CachePadding {
 impl CachePadding {
     #[inline]
     fn new(n: usize) -> Self {
-        Self {
-            atomic: AtomicUsize::new(n),
-        }
+        Self { atomic: AtomicUsize::new(n) }
     }
 
     #[inline]
@@ -98,9 +96,7 @@ impl CachePadding {
 
     #[inline]
     fn compare_exchange(&self, current: usize, new: usize) -> bool {
-        self.atomic
-            .compare_exchange(current, new, Relaxed, Relaxed)
-            .is_ok()
+        self.atomic.compare_exchange(current, new, Relaxed, Relaxed).is_ok()
     }
 }
 
@@ -114,18 +110,12 @@ pub struct AtomicIter {
 impl AtomicIter {
     #[must_use]
     pub fn new(start: u32, step: u32) -> Self {
-        Self {
-            running: AtomicBool::new(true),
-            index: AtomicU32::new(start),
-            step,
-        }
+        Self { running: AtomicBool::new(true), index: AtomicU32::new(start), step }
     }
 
     #[must_use]
     pub fn next(&self) -> Option<u32> {
-        self.running
-            .load(Relaxed)
-            .then(|| self.index.fetch_add(self.step, Relaxed))
+        self.running.load(Relaxed).then(|| self.index.fetch_add(self.step, Relaxed))
     }
 
     pub fn stop(&self) {
@@ -147,10 +137,7 @@ where
 {
     scope(|scope| {
         let handles = Vec::from_fn(threads(), |_| scope.spawn(f));
-        handles
-            .into_iter()
-            .flat_map(ScopedJoinHandle::join)
-            .collect()
+        handles.into_iter().flat_map(ScopedJoinHandle::join).collect()
     })
 }
 
@@ -179,13 +166,9 @@ where
     let workers = workers.as_slice();
 
     scope(|scope| {
-        let handles = Vec::from_fn(threads, |id| {
-            scope.spawn(move || f(ParIter { id, items, workers }))
-        });
-        handles
-            .into_iter()
-            .flat_map(ScopedJoinHandle::join)
-            .collect()
+        let handles =
+            Vec::from_fn(threads, |id| scope.spawn(move || f(ParIter { id, items, workers })));
+        handles.into_iter().flat_map(ScopedJoinHandle::join).collect()
     })
 }
 

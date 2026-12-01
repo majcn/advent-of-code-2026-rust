@@ -86,11 +86,7 @@ impl Day {
     pub fn today() -> Option<Self> {
         let offset = FixedOffset::east_opt(SERVER_UTC_OFFSET * 3600)?;
         let today = Utc::now().with_timezone(&offset);
-        if today.month() == 12 {
-            u8::try_from(today.day()).ok().and_then(Day::new)
-        } else {
-            None
-        }
+        if today.month() == 12 { u8::try_from(today.day()).ok().and_then(Day::new) } else { None }
     }
 }
 

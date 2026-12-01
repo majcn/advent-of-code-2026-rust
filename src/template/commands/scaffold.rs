@@ -9,10 +9,8 @@ use crate::template::Day;
 const MODULE_TEMPLATE: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/template.txt"));
 
-const LAST_DAY_MODULE_TEMPLATE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/src/template_last_day.txt"
-));
+const LAST_DAY_MODULE_TEMPLATE: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/template_last_day.txt"));
 
 fn safe_create_file(path: &str, overwrite: bool) -> Result<File, std::io::Error> {
     let mut file = OpenOptions::new();
@@ -25,11 +23,7 @@ fn safe_create_file(path: &str, overwrite: bool) -> Result<File, std::io::Error>
 }
 
 fn create_file(path: &str) -> Result<File, std::io::Error> {
-    OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(path)
+    OpenOptions::new().write(true).create(true).truncate(true).open(path)
 }
 
 pub fn handle(day: Day, overwrite: bool) {
@@ -45,17 +39,9 @@ pub fn handle(day: Day, overwrite: bool) {
         }
     };
 
-    let template = if day.has_part_two() {
-        MODULE_TEMPLATE
-    } else {
-        LAST_DAY_MODULE_TEMPLATE
-    };
+    let template = if day.has_part_two() { MODULE_TEMPLATE } else { LAST_DAY_MODULE_TEMPLATE };
 
-    match file.write_all(
-        template
-            .replace("%DAY_NUMBER%", &day.as_u8().to_string())
-            .as_bytes(),
-    ) {
+    match file.write_all(template.replace("%DAY_NUMBER%", &day.as_u8().to_string()).as_bytes()) {
         Ok(()) => {
             println!("Created module file \"{}\"", module_path);
         }
