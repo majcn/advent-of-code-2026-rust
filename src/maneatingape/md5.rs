@@ -1,24 +1,21 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/md5.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/md5.rs
 
-//! MD5 hash algorithm
+//! MD5 hash algorithm.
 //!
-//! Computes a 128bit [MD5 hash](https://en.wikipedia.org/wiki/MD5) for a slice of `u8`.
+//! Computes a 128-bit [MD5 hash](https://en.wikipedia.org/wiki/MD5) for a slice of `u8`.
 //! The hash is returned as a tuple of four `u32` values.
 //!
 //! The slice is modified in place and must be a multiple of 64 bytes long with at least 9 bytes
-//! spare for the md5 padding. The [`buffer_size`] method calculates the necessary size.
+//! spare for the MD5 padding.
 //!
-//! To maximize speed the loop for each of the four rounds used to create the hash is unrolled and
+//! To maximize speed, the loop for each of the four rounds used to create the hash is unrolled and
 //! all internal utility functions marked as
 //! [`#[inline]`](https://doc.rust-lang.org/reference/attributes/codegen.html#the-inline-attribute).
 //!
 //! An optional SIMD variant that computes multiple hashes in parallel is also implemented.
-
-pub fn buffer_size(n: usize) -> usize {
-    (n + 9).next_multiple_of(64)
-}
-
-pub fn hash(mut buffer: &mut [u8], size: usize) -> (u32, u32, u32, u32) {
+#[inline]
+#[must_use]
+pub fn hash(buffer: &mut [u8], size: usize) -> [u32; 4] {
     let end = buffer.len() - 8;
     let bits = size * 8;
 
@@ -26,23 +23,14 @@ pub fn hash(mut buffer: &mut [u8], size: usize) -> (u32, u32, u32, u32) {
     buffer[end..].copy_from_slice(&bits.to_le_bytes());
 
     let mut m = [0; 16];
-    let mut a0: u32 = 0x67452301;
-    let mut b0: u32 = 0xefcdab89;
-    let mut c0: u32 = 0x98badcfe;
-    let mut d0: u32 = 0x10325476;
+    let [mut a0, mut b0, mut c0, mut d0] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
 
-    while !buffer.is_empty() {
-        let (prefix, suffix) = buffer.split_at_mut(64);
-        buffer = suffix;
-
-        for (i, chunk) in prefix.chunks_exact(4).enumerate() {
+    for block in buffer.chunks_exact(64) {
+        for (i, chunk) in block.chunks_exact(4).enumerate() {
             m[i] = u32::from_le_bytes(chunk.try_into().unwrap());
         }
 
-        let mut a = a0;
-        let mut b = b0;
-        let mut c = c0;
-        let mut d = d0;
+        let [mut a, mut b, mut c, mut d] = [a0, b0, c0, d0];
 
         a = round1(a, b, c, d, m[0], 7, 0xd76aa478);
         d = round1(d, a, b, c, m[1], 12, 0xe8c7b756);
@@ -112,13 +100,15 @@ pub fn hash(mut buffer: &mut [u8], size: usize) -> (u32, u32, u32, u32) {
         c = round4(c, d, a, b, m[2], 15, 0x2ad7d2bb);
         b = round4(b, c, d, a, m[9], 21, 0xeb86d391);
 
-        a0 = a0.wrapping_add(a);
-        b0 = b0.wrapping_add(b);
-        c0 = c0.wrapping_add(c);
-        d0 = d0.wrapping_add(d);
+        [a0, b0, c0, d0] = [
+            a0.wrapping_add(a),
+            b0.wrapping_add(b),
+            c0.wrapping_add(c),
+            d0.wrapping_add(d),
+        ];
     }
 
-    (a0.to_be(), b0.to_be(), c0.to_be(), d0.to_be())
+    [a0.to_be(), b0.to_be(), c0.to_be(), d0.to_be()]
 }
 
 #[inline]

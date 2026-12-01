@@ -1,10 +1,9 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/ansi.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/ansi.rs
 
 //! [ANSI escape codes](https://en.wikipedia.org/wiki/ANSI_escape_code)
 //!
 //! These codes allow command line applications to show colored or styled text in most terminals.
 //! Advanced commands can move the cursor or clear the screen.
-
 pub const RESET: &str = "\x1b[0m";
 pub const BOLD: &str = "\x1b[1m";
 pub const RED: &str = "\x1b[31m";

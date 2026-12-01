@@ -1,26 +1,25 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/point.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/point.rs
 
-//! Comprehensive 2 dimensional point implementation. This class is designed to work together
-//! with the [`Grid`] class.
+//! Comprehensive 2-dimensional point implementation, designed to work together with [`Grid`].
 //!
 //! A common theme in Advent of Code is operations in 2 dimensions. This module provides a
 //! [`Point`] struct along with implementations of several of the [`std::ops`] traits to support
-//! operator overloading, that allows shorthand expressions such as:
+//! operator overloading, allowing shorthand expressions such as:
 //!
 //! ```
-//!   # use aoc::util::point::Point;
+//! # use aoc::util::point::Point;
 //!
-//!   let a = Point::new(1, 2);
-//!   let b = Point::new(3, 4);
-//!   let k = 2;
+//! let a = Point::new(1, 2);
+//! let b = Point::new(3, 4);
+//! let k = 2;
 //!
-//!   assert_eq!(a + b, Point::new(4, 6));
-//!   assert_eq!(a - b, Point::new(-2, -2));
-//!   assert_eq!(a * k, Point::new(2, 4));
+//! assert_eq!(a + b, Point::new(4, 6));
+//! assert_eq!(a - b, Point::new(-2, -2));
+//! assert_eq!(a * k, Point::new(2, 4));
 //! ```
 //!
-//! Additionally there are [`clockwise`] and [`counter_clockwise`] functions for 90 degree rotations
-//! and a [`manhattan`] function for the
+//! Additionally, there are [`clockwise`] and [`counter_clockwise`]
+//! methods for 90-degree rotations and a [`manhattan`] method for the
 //! [Manhattan distance](https://en.wikipedia.org/wiki/Taxicab_geometry) between 2 points.
 //!
 //! [`clockwise`]: Point::clockwise
@@ -48,7 +47,7 @@ pub const DIAGONAL: [Point; 8] = [
     Point::new(1, 1),
 ];
 
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Point {
     pub x: i32,
     pub y: i32,
@@ -58,19 +57,19 @@ impl Point {
     #[inline]
     #[must_use]
     pub const fn new(x: i32, y: i32) -> Self {
-        Point { x, y }
+        Self { x, y }
     }
 
     #[inline]
     #[must_use]
     pub fn clockwise(self) -> Self {
-        Point::new(-self.y, self.x)
+        Self::new(-self.y, self.x)
     }
 
     #[inline]
     #[must_use]
     pub fn counter_clockwise(self) -> Self {
-        Point::new(self.y, -self.x)
+        Self::new(self.y, -self.x)
     }
 
     #[inline]
@@ -78,17 +77,10 @@ impl Point {
     pub fn manhattan(self, other: Self) -> i32 {
         (self.x - other.x).abs() + (self.y - other.y).abs()
     }
-
-    #[inline]
-    #[must_use]
-    pub fn signum(self, other: Self) -> Self {
-        Point::new((self.x - other.x).signum(), (self.y - other.y).signum())
-    }
 }
 
 impl From<u8> for Point {
     #[inline]
-    #[must_use]
     fn from(value: u8) -> Self {
         match value {
             b'^' | b'U' => UP,
@@ -112,9 +104,8 @@ impl Add for Point {
     type Output = Self;
 
     #[inline]
-    #[must_use]
     fn add(self, rhs: Self) -> Self {
-        Point::new(self.x + rhs.x, self.y + rhs.y)
+        Self::new(self.x + rhs.x, self.y + rhs.y)
     }
 }
 
@@ -130,9 +121,8 @@ impl Mul<i32> for Point {
     type Output = Self;
 
     #[inline]
-    #[must_use]
     fn mul(self, rhs: i32) -> Self {
-        Point::new(self.x * rhs, self.y * rhs)
+        Self::new(self.x * rhs, self.y * rhs)
     }
 }
 
@@ -140,9 +130,8 @@ impl Sub for Point {
     type Output = Self;
 
     #[inline]
-    #[must_use]
     fn sub(self, rhs: Self) -> Self {
-        Point::new(self.x - rhs.x, self.y - rhs.y)
+        Self::new(self.x - rhs.x, self.y - rhs.y)
     }
 }
 

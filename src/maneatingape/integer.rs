@@ -1,65 +1,62 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/integer.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/integer.rs
 
 //! Combines common [operators](https://doc.rust-lang.org/book/appendix-02-operators.html)
 //! and constants `0`, `1` and `10` to enable generic methods on integer types.
 use std::ops::*;
 
-pub trait Integer<T>:
+pub trait Integer:
     Copy
     + From<u8>
-    + PartialEq
     + PartialOrd
-    + Add<Output = T>
-    + BitAnd<Output = T>
-    + BitOr<Output = T>
-    + BitXor<Output = T>
-    + Div<Output = T>
-    + Mul<Output = T>
-    + Rem<Output = T>
-    + Shl<Output = T>
-    + Shr<Output = T>
-    + Sub<Output = T>
+    + Add<Output = Self>
+    + BitAnd<Output = Self>
+    + BitXor<Output = Self>
+    + Div<Output = Self>
+    + Mul<Output = Self>
+    + Rem<Output = Self>
+    + Shl<u32, Output = Self>
+    + Shr<u32, Output = Self>
 {
-    const ZERO: T;
-    const ONE: T;
-    const TEN: T;
+    const ZERO: Self;
+    const ONE: Self;
+    const TEN: Self;
 
-    fn ilog2(self) -> T;
-    fn trailing_zeros(self) -> T;
+    #[must_use]
+    fn lowest_one(self) -> Option<u32>;
+    #[must_use]
+    fn minmax(self, rhs: Self) -> (Self, Self);
 }
 
-pub trait Unsigned<T>: Integer<T> {}
+pub trait Unsigned: Integer {}
 
-pub trait Signed<T>: Integer<T> + Neg<Output = T> {}
+pub trait Signed: Integer + Neg<Output = Self> {}
 
 macro_rules! integer {
-    ($($t:ty)*) => ($(
-        impl Integer<$t> for $t {
-            const ZERO: $t = 0;
-            const ONE: $t = 1;
-            const TEN: $t = 10;
+    ($($t:ty)*) => {
+        $(impl Integer for $t {
+            const ZERO: Self = 0;
+            const ONE: Self = 1;
+            const TEN: Self = 10;
 
             #[inline]
-            #[allow(trivial_numeric_casts)]
-            fn ilog2(self) -> $t {
-                <$t>::ilog2(self) as $t
+            fn lowest_one(self) -> Option<u32> {
+                self.lowest_one()
             }
 
             #[inline]
-            #[allow(trivial_numeric_casts)]
-            fn trailing_zeros(self) -> $t {
-                <$t>::trailing_zeros(self) as $t
+            fn minmax(self, rhs: Self) -> (Self, Self) {
+                if self < rhs { (self, rhs) } else { (rhs, self) }
             }
-        }
-    )*)
+        })*
+    };
 }
 
-macro_rules! empty_trait {
-    ($name:ident for $($t:ty)*) => ($(
-        impl $name<$t> for $t {}
-    )*)
+macro_rules! marker_trait {
+    ($name:ident for $($t:ty)*) => {
+        $(impl $name for $t {})*
+    };
 }
 
-integer!(u8 u16 u32 u64 u128 usize i16 i32 i64 i128);
-empty_trait!(Unsigned for u8 u16 u32 u64 u128 usize);
-empty_trait!(Signed for i16 i32 i64 i128);
+integer!(u8 u16 u32 u64 u128 usize i16 i32 i64 i128 isize);
+marker_trait!(Unsigned for u8 u16 u32 u64 u128 usize);
+marker_trait!(Signed for i16 i32 i64 i128 isize);

@@ -49,12 +49,12 @@ impl<T> SliceOps<T> for &mut [T] {
     }
 }
 
-pub trait SliceOps2<T: Integer<T>> {
+pub trait SliceOps2<T: Integer> {
     /// Folds a slice of digits into an integer.
     fn fold_decimal(self) -> T;
 }
 
-impl<T: Integer<T>> SliceOps2<T> for &[T] {
+impl<T: Integer> SliceOps2<T> for &[T] {
     #[inline]
     fn fold_decimal(self) -> T {
         self.iter().fold(T::ZERO, |acc, &b| T::TEN * acc + b)

@@ -1,4 +1,4 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/heap.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/heap.rs
 
 //! [Min heap] more suitable for algorithms such as [Dijkstra] and [A*] than Rust's default
 //! max heap. Splits the sorting key and value, so that you can order items without having
@@ -10,7 +10,7 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-struct Wrapper<K: Ord, V> {
+struct Wrapper<K, V> {
     key: K,
     value: V,
 }
@@ -44,14 +44,16 @@ pub struct MinHeap<K: Ord, V> {
 }
 
 impl<K: Ord, V> MinHeap<K, V> {
+    #[must_use]
     pub fn new() -> Self {
-        MinHeap {
+        Self {
             heap: BinaryHeap::new(),
         }
     }
 
+    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
-        MinHeap {
+        Self {
             heap: BinaryHeap::with_capacity(capacity),
         }
     }
@@ -62,12 +64,8 @@ impl<K: Ord, V> MinHeap<K, V> {
     }
 
     #[inline]
+    #[must_use]
     pub fn pop(&mut self) -> Option<(K, V)> {
         self.heap.pop().map(|w| (w.key, w.value))
-    }
-
-    #[inline]
-    pub fn peek(&self) -> Option<(&K, &V)> {
-        self.heap.peek().map(|w| (&w.key, &w.value))
     }
 }

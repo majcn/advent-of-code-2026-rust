@@ -1,49 +1,200 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/thread.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/thread.rs
 
 //! Utility methods to spawn a number of
 //! [scoped](https://doc.rust-lang.org/stable/std/thread/fn.scope.html)
-//! threads equals to the number of cores on the machine. Unlike normal threads, scoped threads
+//! threads equal to the number of cores on the machine. Unlike normal threads, scoped threads
 //! can borrow data from their environment.
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize};
 use std::thread::*;
 
-/// Spawn `n` scoped threads, where `n` is the available parallelism.
-pub fn spawn<F, T>(f: F)
-where
-    F: FnOnce() -> T + Copy + Send,
-    T: Send,
-{
-    scope(|scope| {
-        for _ in 0..threads() {
-            scope.spawn(f);
-        }
-    });
+pub struct ParIter<'a, T> {
+    id: usize,
+    items: &'a [T],
+    workers: &'a [CachePadding],
 }
 
-/// Splits `items` into batches, one per thread. Items are assigned in a round robin fashion,
-/// to achieve a crude load balacing in case some items are more complex to process than others.
-pub fn spawn_batches<F, T, U>(mut items: Vec<U>, f: F)
-where
-    F: FnOnce(Vec<U>) -> T + Copy + Send,
-    T: Send,
-    U: Send,
-{
-    let threads = threads();
-    let mut batches: Vec<_> = (0..threads).map(|_| Vec::new()).collect();
-    let mut index = 0;
+impl<'a, T> Iterator for ParIter<'a, T> {
+    type Item = &'a T;
 
-    // Round robin items over each thread.
-    while let Some(next) = items.pop() {
-        batches[index % threads].push(next);
-        index += 1;
+    fn next(&mut self) -> Option<Self::Item> {
+        // First try taking from our own queue.
+        let worker = &self.workers[self.id];
+        let current = worker.increment();
+        let (start, end) = unpack(current);
+
+        // There are still items to process.
+        if start < end {
+            return Some(&self.items[start]);
+        }
+
+        // Steal from another worker, [spinlocking](https://en.wikipedia.org/wiki/Spinlock)
+        // until we acquire new items to process or there's nothing left to do.
+        loop {
+            // Find worker with the most remaining items, breaking out of the loop
+            // and returning `None` if there is no work remaining.
+            let (other, current, _) = self
+                .workers
+                .iter()
+                .filter_map(|other| {
+                    let current = other.load();
+                    let (start, end) = unpack(current);
+                    let size = end.saturating_sub(start);
+
+                    (size > 1).then_some((other, current, size))
+                })
+                .max_by_key(|&(.., size)| size)?;
+
+            // Split the work items into two roughly equal piles.
+            let (start, end) = unpack(current);
+            let middle = start.midpoint(end);
+
+            let next = pack(start, middle);
+            let stolen = pack(middle + 1, end);
+
+            // We could be preempted by another thread stealing or by the owning worker
+            // thread finishing an item, so check indices are still unmodified.
+            if other.compare_exchange(current, next) {
+                worker.store(stolen);
+                break Some(&self.items[middle]);
+            }
+        }
+    }
+}
+
+/// Intentionally force alignment to 128 bytes to make a best effort attempt to place each atomic
+/// on its own cache line. This reduces contention and improves performance for common
+/// CPU caching protocols such as [MESI](https://en.wikipedia.org/wiki/MESI_protocol).
+#[repr(align(128))]
+struct CachePadding {
+    atomic: AtomicUsize,
+}
+
+/// Convenience wrapper methods around atomic operations. Both start and end indices are packed
+/// into a single atomic so that we can use the fastest and easiest to reason about `Relaxed`
+/// ordering.
+impl CachePadding {
+    #[inline]
+    fn new(n: usize) -> Self {
+        Self {
+            atomic: AtomicUsize::new(n),
+        }
     }
 
-    scope(|scope| {
-        for batch in batches {
-            scope.spawn(move || f(batch));
-        }
-    });
+    #[inline]
+    fn increment(&self) -> usize {
+        self.atomic.fetch_add(1, Relaxed)
+    }
+
+    #[inline]
+    fn load(&self) -> usize {
+        self.atomic.load(Relaxed)
+    }
+
+    #[inline]
+    fn store(&self, n: usize) {
+        self.atomic.store(n, Relaxed);
+    }
+
+    #[inline]
+    fn compare_exchange(&self, current: usize, new: usize) -> bool {
+        self.atomic
+            .compare_exchange(current, new, Relaxed, Relaxed)
+            .is_ok()
+    }
 }
 
-fn threads() -> usize {
+/// Shares a monotonically increasing value between multiple threads.
+pub struct AtomicIter {
+    running: AtomicBool,
+    index: AtomicU32,
+    step: u32,
+}
+
+impl AtomicIter {
+    #[must_use]
+    pub fn new(start: u32, step: u32) -> Self {
+        Self {
+            running: AtomicBool::new(true),
+            index: AtomicU32::new(start),
+            step,
+        }
+    }
+
+    #[must_use]
+    pub fn next(&self) -> Option<u32> {
+        self.running
+            .load(Relaxed)
+            .then(|| self.index.fetch_add(self.step, Relaxed))
+    }
+
+    pub fn stop(&self) {
+        self.running.store(false, Relaxed);
+    }
+}
+
+/// Usually the number of physical cores.
+#[must_use]
+pub fn threads() -> usize {
     available_parallelism().unwrap().get()
+}
+
+/// Spawn `n` scoped threads, where `n` is the available parallelism.
+pub fn spawn<F, R>(f: F) -> Vec<R>
+where
+    F: Fn() -> R + Copy + Send,
+    R: Send,
+{
+    scope(|scope| {
+        let handles = Vec::from_fn(threads(), |_| scope.spawn(f));
+        handles
+            .into_iter()
+            .flat_map(ScopedJoinHandle::join)
+            .collect()
+    })
+}
+
+/// Spawns `n` scoped threads that each receive a
+/// [work stealing](https://en.wikipedia.org/wiki/Work_stealing) iterator.
+/// Work stealing is an efficient strategy that keeps each CPU core busy when some items take longer
+/// than others to process, used by popular libraries such as [rayon](https://github.com/rayon-rs/rayon).
+/// Processing at different rates also happens on many modern CPUs with
+/// [heterogeneous performance and efficiency cores](https://en.wikipedia.org/wiki/ARM_big.LITTLE).
+#[must_use]
+pub fn spawn_parallel_iterator<F, R, T>(items: &[T], f: F) -> Vec<R>
+where
+    F: Fn(ParIter<'_, T>) -> R + Copy + Send,
+    R: Send,
+    T: Sync,
+{
+    let threads = threads();
+    let size = items.len().div_ceil(threads);
+
+    // Initially divide work as evenly as possible among the worker threads.
+    let workers = Vec::from_fn(threads, |id| {
+        let start = (id * size).min(items.len());
+        let end = (start + size).min(items.len());
+        CachePadding::new(pack(start, end))
+    });
+    let workers = workers.as_slice();
+
+    scope(|scope| {
+        let handles = Vec::from_fn(threads, |id| {
+            scope.spawn(move || f(ParIter { id, items, workers }))
+        });
+        handles
+            .into_iter()
+            .flat_map(ScopedJoinHandle::join)
+            .collect()
+    })
+}
+
+#[inline]
+fn pack(start: usize, end: usize) -> usize {
+    (end << 32) | start
+}
+
+#[inline]
+fn unpack(both: usize) -> (usize, usize) {
+    (both & 0xffffffff, both >> 32)
 }

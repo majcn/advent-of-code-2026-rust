@@ -1,26 +1,34 @@
-// source: https://github.com/maneatingape/advent-of-code-rust/blob/177fc32fbfc3ce814b26b10263b2cc081e121b50/src/util/hash.rs
+// source: https://github.com/maneatingape/advent-of-code-rust/blob/da68e08e30242343fbf08b8182955fbac589e936/src/util/hash.rs
 
-//! Provides fast [`HashSet`] and [`HashMap`] implementations based on a simplified implementation of
-//! the fast [Rust C hash algorithm](https://github.com/rust-lang/rustc-hash) also used by
+//! Provides fast [`HashSet`] and [`HashMap`] implementations based on a simplified implementation
+//! of the fast [rustc hash algorithm](https://github.com/rust-lang/rustc-hash) also used by
 //! [Firefox](https://nnethercote.github.io/2021/12/08/a-brutally-effective-hash-function-in-rust.html).
-//
+//!
 //! By default, Rust's [`HashMap`] and [`HashSet`] use a [DDoS](https://en.wikipedia.org/wiki/Denial-of-service_attack)
-//! resistant but slower hashing algorithm. [`FxHasher`] is much faster (between 2x to 5x from my testing).
+//! resistant but slower hashing algorithm. [`FxHasher`] is much faster (between 2x and 5x from my
+//! testing).
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasher, Hash, Hasher};
-use std::ops::BitXor as _;
+
+const K: u64 = 0x517cc1b727220a95;
 
 /// Type alias for [`HashSet`] using [`FxHasher`].
 pub type FastSet<T> = HashSet<T, BuildFxHasher>;
 
-/// Convenience methods to contruct a [`FastSet`].
-pub trait FastSetBuilder<T> {
+/// Type alias for [`HashMap`] using [`FxHasher`].
+pub type FastMap<K, V> = HashMap<K, V, BuildFxHasher>;
+
+/// Convenience methods to construct a [`FastSet`].
+pub trait FastSetExt<T> {
+    #[must_use]
     fn new() -> Self;
+    #[must_use]
     fn with_capacity(capacity: usize) -> Self;
+    #[must_use]
     fn build<const N: usize>(array: [T; N]) -> Self;
 }
 
-impl<T: Eq + Hash> FastSetBuilder<T> for FastSet<T> {
+impl<T: Eq + Hash> FastSetExt<T> for FastSet<T> {
     fn new() -> Self {
         Self::with_hasher(BuildFxHasher)
     }
@@ -30,23 +38,21 @@ impl<T: Eq + Hash> FastSetBuilder<T> for FastSet<T> {
     }
 
     fn build<const N: usize>(array: [T; N]) -> Self {
-        let mut set = Self::new();
-        set.extend(array);
-        set
+        Self::from_iter(array)
     }
 }
 
-/// Type alias for [`HashMap`] using [`FxHasher`].
-pub type FastMap<K, V> = HashMap<K, V, BuildFxHasher>;
-
-/// Convenience methods to contruct a [`FastMap`].
-pub trait FastMapBuilder<K, V> {
+/// Convenience methods to construct a [`FastMap`].
+pub trait FastMapExt<K, V> {
+    #[must_use]
     fn new() -> Self;
+    #[must_use]
     fn with_capacity(capacity: usize) -> Self;
+    #[must_use]
     fn build<const N: usize>(array: [(K, V); N]) -> Self;
 }
 
-impl<K: Eq + Hash, V> FastMapBuilder<K, V> for FastMap<K, V> {
+impl<K: Eq + Hash, V> FastMapExt<K, V> for FastMap<K, V> {
     fn new() -> Self {
         Self::with_hasher(BuildFxHasher)
     }
@@ -56,9 +62,7 @@ impl<K: Eq + Hash, V> FastMapBuilder<K, V> for FastMap<K, V> {
     }
 
     fn build<const N: usize>(array: [(K, V); N]) -> Self {
-        let mut map = Self::new();
-        map.extend(array);
-        map
+        Self::from_iter(array)
     }
 }
 
@@ -75,12 +79,10 @@ impl BuildHasher for BuildFxHasher {
     }
 }
 
-/// Simplified implementation, in particular running on a system with 64 bit `usize` is assumed.
+/// Simplified implementation. In particular, running on a system with 64-bit `usize` is assumed.
 ///
-/// Checkout the [Firefox code](https://searchfox.org/mozilla-central/rev/633345116df55e2d37be9be6555aa739656c5a7d/mfbt/HashFunctions.h#109-153)
+/// Check out the [Firefox code](https://searchfox.org/mozilla-central/rev/633345116df55e2d37be9be6555aa739656c5a7d/mfbt/HashFunctions.h#109-153)
 /// for a full description.
-const K: u64 = 0x517cc1b727220a95;
-
 pub struct FxHasher {
     hash: u64,
 }
@@ -88,24 +90,24 @@ pub struct FxHasher {
 impl FxHasher {
     #[inline]
     fn add(&mut self, i: u64) {
-        self.hash = self.hash.rotate_left(5).bitxor(i).wrapping_mul(K);
+        self.hash = (self.hash.rotate_left(5) ^ i).wrapping_mul(K);
     }
 }
 
 impl Hasher for FxHasher {
     #[inline]
     fn write(&mut self, mut bytes: &[u8]) {
-        while bytes.len() >= 8 {
-            self.add(u64::from_ne_bytes(bytes[..8].try_into().unwrap()));
-            bytes = &bytes[8..];
+        while let Some((&head, tail)) = bytes.split_first_chunk() {
+            self.add(u64::from_ne_bytes(head));
+            bytes = tail;
         }
-        if bytes.len() >= 4 {
-            self.add(u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as u64);
-            bytes = &bytes[4..];
+        if let Some((&head, tail)) = bytes.split_first_chunk() {
+            self.add(u32::from_ne_bytes(head) as u64);
+            bytes = tail;
         }
-        if bytes.len() >= 2 {
-            self.add(u16::from_ne_bytes(bytes[..2].try_into().unwrap()) as u64);
-            bytes = &bytes[2..];
+        if let Some((&head, tail)) = bytes.split_first_chunk() {
+            self.add(u16::from_ne_bytes(head) as u64);
+            bytes = tail;
         }
         if !bytes.is_empty() {
             self.add(bytes[0] as u64);
