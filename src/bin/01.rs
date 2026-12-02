@@ -2,32 +2,37 @@ advent_of_code::solution!(1);
 
 use advent_of_code::maneatingape::parse::*;
 
-fn parse_data(input: &str) -> Vec<u32> {
+fn parse_data(input: &str) -> Vec<usize> {
     input.iter_unsigned().collect()
 }
 
+struct Id {
+    location: usize,
+    count: usize,
+}
+
 const N: usize = 1000;
-fn part_x(data: Vec<u32>) -> [[usize; 2]; N] {
-    let mut result = [[0, 0]; N];
-
-    for (i, item) in result.iter_mut().enumerate() {
-        item[0] = i;
-    }
-
+fn part_x<K, F>(data: Vec<usize>, sort_function: F) -> usize
+where
+    F: Fn(&Id) -> K,
+    K: std::cmp::Ord,
+{
+    let mut result: [Id; N] = std::array::from_fn(|i| Id { location: i, count: 0 });
     for n in data {
-        result[n as usize][1] += 1;
+        result[n].count += 1;
     }
-
-    result.sort_unstable_by(|[_, a], [_, b]| b.cmp(a));
 
     result
+        .select_nth_unstable_by_key(3, sort_function)
+        .0
+        .iter()
+        .fold(1, |acc, id| acc * id.location)
 }
 
 pub fn part_one(input: &str) -> Option<u32> {
     let data = parse_data(input);
 
-    let least_common_3 = part_x(data).into_iter().take(3);
-    let result = least_common_3.fold(1, |acc, [i, _]| acc * i) as u32;
+    let result = part_x(data, |id| std::cmp::Reverse(id.count)) as u32;
 
     Some(result)
 }
@@ -35,8 +40,7 @@ pub fn part_one(input: &str) -> Option<u32> {
 pub fn part_two(input: &str) -> Option<u32> {
     let data = parse_data(input);
 
-    let most_common_3 = part_x(data).into_iter().rev().filter(|[_, c]| *c > 0).take(3);
-    let result = most_common_3.fold(1, |acc, [i, _]| acc * i) as u32;
+    let result = part_x(data, |id| id.count.wrapping_sub(1)) as u32;
 
     Some(result)
 }
