@@ -1,5 +1,5 @@
 use proc_macro::TokenStream;
-use quote::{quote, ToTokens};
+use quote::{ToTokens, quote};
 use syn::{parse::*, punctuated::*, spanned::*, *};
 
 mod kw {
@@ -99,7 +99,7 @@ pub fn memoize_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     quote!(
         thread_local! {
-            static #cache_static_var_ident: std::cell::RefCell<advent_of_code::maneatingape::hash::FastMap<#cache_key_type, #fn_return_type>> = std::cell::RefCell::new(advent_of_code::maneatingape::hash::FastMapBuilder::new());
+            static #cache_static_var_ident: std::cell::RefCell<advent_of_code::maneatingape::hash::FastMap<#cache_key_type, #fn_return_type>> = std::cell::RefCell::new(advent_of_code::maneatingape::hash::FastMap::new());
         }
 
         #(#attrs)*
@@ -108,7 +108,7 @@ pub fn memoize_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         /// Clears the memoization cache for benchmarking purposes by replacing it with a new instance.
         #vis fn #reset_fn_ident() {
             #cache_static_var_ident.with(|cache| {
-                *cache.borrow_mut() = advent_of_code::maneatingape::hash::FastMapBuilder::new();
+                *cache.borrow_mut() = advent_of_code::maneatingape::hash::FastMap::new();
             });
         }
 
